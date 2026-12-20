@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#150b28">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="description" content="BTS WORLD TOUR 'ARIRANG' — X @bts_bighit [#오늘의방탄] 투어 단체사진 아카이브 포토북">
+<title>BTS WORLD TOUR 'ARIRANG' — 오늘의 방탄 포토북</title>
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="is-locked">
+
+<!-- 비밀번호 잠금 화면 (잠금 해제 전에는 책 화면을 가린다) -->
+<div class="lock" id="lockScreen" role="dialog" aria-modal="true" aria-labelledby="lockTitle" aria-describedby="lockDesc">
+  <div class="lock__glow" aria-hidden="true">
+    <span class="lock__spark lock__spark--a">✦</span>
+    <span class="lock__spark lock__spark--b">✦</span>
+    <span class="lock__spark lock__spark--c">✦</span>
+  </div>
+  <div class="lock__card" id="lockCard">
+    <div class="lock__eyebrow">BTS WORLD TOUR</div>
+    <h1 class="lock__title" id="lockTitle"><span class="q">‘</span>ARIRANG<span class="q">’</span></h1>
+    <div class="lock__sub">오늘의 방탄 <i>포토북</i></div>
+    <div class="lock__emblem" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="15.6" r="1.35" fill="currentColor"/><path d="M12 16.6v2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </div>
+    <p class="lock__desc" id="lockDesc">이 포토북은 비밀번호로 잠겨 있어요.<br>비밀번호 4자리를 입력해 주세요.</p>
+    <form class="lock__form" id="lockForm" autocomplete="off" novalidate>
+      <label class="lock__sr" for="lockInput">비밀번호 4자리</label>
+      <input class="lock__input" id="lockInput" name="pw" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="••••" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+      <button class="lock__submit" id="lockSubmit" type="submit">열기 <span aria-hidden="true">→</span></button>
+    </form>
+    <p class="lock__error" id="lockError" role="alert" aria-live="assertive"></p>
+    <div class="lock__foot"><span aria-hidden="true">✦</span> 개인용 아카이브</div>
+  </div>
+</div>
+<script>
+  // 이미 잠금을 해제한 기기라면 첫 페인트 전에 잠금 화면을 바로 숨겨 깜박임을 막는다.
+  try {
+    if (localStorage.getItem('arirang_ebook_unlocked') === '1') {
+      document.body.classList.remove('is-locked');
+      var lsEl = document.getElementById('lockScreen');
+      if (lsEl) { lsEl.hidden = true; lsEl.setAttribute('aria-hidden', 'true'); }
+    }
+  } catch (e) {}
+</script>
+
+<header class="topbar">
+  <button class="topbar__brand" id="brandHome" type="button" title="표지로">
+    <span class="topbar__spark" aria-hidden="true">✦</span>
+    <span class="topbar__tour">BTS WORLD TOUR 'ARIRANG'</span>
+    <span class="topbar__sub">오늘의 방탄 포토북</span>
+  </button>
+  <div class="topbar__actions">
+    <button class="chip chip--lock" id="btnLock" type="button" aria-label="잠그기" title="잠그기">🔒</button>
+    <button class="chip" id="btnToc" type="button">목차</button>
+  </div>
+</header>
+
+<main class="stage" id="stage">
+  <div class="book" id="book" aria-live="polite"></div>
+</main>
+
+<nav class="controls" aria-label="페이지 넘기기">
+  <button class="nav-circle" id="btnPrev" type="button" aria-label="이전 페이지">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <div class="progress">
+    <div class="progress__text"><span id="pageNow">01</span><span class="progress__sep">/</span><span id="pageTotal">01</span></div>
+    <div class="progress__track"><div class="progress__fill" id="progressFill"></div></div>
+  </div>
+  <button class="nav-circle" id="btnNext" type="button" aria-label="다음 페이지">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+</nav>
+
+<!-- 사진 크게 보기 -->
+<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="사진 크게 보기">
+  <div class="lightbox__backdrop" data-close="1"></div>
+  <div class="lightbox__panel">
+    <header class="lightbox__head">
+      <div class="lightbox__caption">
+        <span class="lightbox__kicker" id="lbKicker">CUT 01</span>
+        <strong class="lightbox__title" id="lbTitle"></strong>
+      </div>
+      <div class="lightbox__buttons">
+        <a class="dl-btn dl-btn--solid" id="lbDownload" href="#" download="photo.jpg">⤓ 사진 저장</a>
+        <button class="close-btn" id="lbClose" type="button" aria-label="닫기">✕</button>
+      </div>
+    </header>
+    <div class="lightbox__view">
+      <button class="lb-arrow lb-arrow--prev" id="lbPrev" type="button" aria-label="이전 사진">‹</button>
+      <img class="lightbox__img" id="lbImg" alt="">
+      <button class="lb-arrow lb-arrow--next" id="lbNext" type="button" aria-label="다음 사진">›</button>
+    </div>
+    <footer class="lightbox__foot">
+      <span id="lbCount">1 / 4</span>
+      <span class="lightbox__hint">← → 사진 이동 · Esc 닫기</span>
+    </footer>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
