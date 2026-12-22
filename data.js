@@ -22,7 +22,7 @@ window.ARIRANG_BOOK = {
   "tour": "BTS WORLD TOUR 'ARIRANG'",
   "title": "오늘의 방탄 포토북",
   "source": "@bts_bighit [#오늘의방탄]",
-  "collected_at": "2026-12-21",
+  "collected_at": "2026-12-23",
   "shows": [
     {
       "date": "2026-04-09",
@@ -971,6 +971,19 @@ window.ARIRANG_BOOK = {
         "cut2": "photos/20261220_singapore_cut2.jpg",
         "stage1": "photos/20261220_singapore_stage1.jpg",
         "stage2": "photos/20261220_singapore_stage2.jpg"
+      }
+    },
+    {
+      "date": "2026-12-22",
+      "city_en": "SINGAPORE",
+      "city_kr": "싱가포르",
+      "country_kr": "싱가포르",
+      "post_url": "https://x.com/bts_bighit/status/2135380215715287044",
+      "photos": {
+        "cut1": "photos/20261222_singapore_cut1.jpg",
+        "cut2": "photos/20261222_singapore_cut2.jpg",
+        "stage1": "photos/20261222_singapore_stage1.jpg",
+        "stage2": "photos/20261222_singapore_stage2.jpg"
       }
     }
   ]
