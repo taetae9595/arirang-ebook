@@ -2,7 +2,7 @@
    BTS WORLD TOUR 'ARIRANG' — 오늘의 방탄 포토북
    ===================================================================== */
 
-/* 글꼴(@font-face)은 assets/fonts.css 에 있다 (build_fonts.py 가 생성, data URI 내장) */
+/* 글꼴(@font-face)은 assets/fonts.css 에 있다 (build_fonts.py 가 생성, assets/fonts/*.woff2 참조) */
 
 :root {
   --ink: #2c2042;

@@ -4,7 +4,7 @@ X(트위터) `@bts_bighit` 계정이 각 공연이 끝난 뒤 올린 **`[#오늘
 책장 넘기는 웹 이북(정적 웹앱)으로 엮은 포토북입니다.
 
 - **수록**: 2026.04.09 고양 → 2026.12.22 싱가포르 · 29개 도시 · 74회 공연 · 296장(단체 컷 148 + 무대 컷 148)
-- **별도 서버·빌드 없음**: `index.html` 을 열기만 하면 됩니다. (로컬 `file://` 에서도 동작)
+- **별도 서버·빌드 없음**: `index.html` 을 열기만 하면 됩니다. (로컬 `file://` 에서도 화면은 동작 — 단, 브라우저의 `file://` 글꼴 제한으로 웹폰트 대신 시스템 글꼴로 보일 수 있음)
 - **외부 라이브러리 없음**: HTML + CSS + Vanilla JS, 폰트 2개(woff2)를 `assets/fonts/` 에 내장
 
 ---
@@ -19,9 +19,11 @@ arirang-ebook/
 ├── data.js             # ★ 공연 목록 데이터 (window.ARIRANG_BOOK) — 새 공연은 여기 맨 뒤에 추가
 ├── posts.json          # data.js 와 같은 내용의 순수 JSON 사본
 ├── robots.txt          # 검색엔진 수집 차단 (Disallow: /)
-├── photos/             # 공연별 사진 4장 × 74회 = 296개 (약 169MB)
+├── photos/             # 공연별 사진 4장 × 74회 = 296개 (약 169MB) — 원본 고화질, '사진 저장' 용
 │   └── 20260409_goyang_cut1.jpg / _cut2.jpg / _stage1.jpg / _stage2.jpg …
-├── assets/fonts.css    # 글꼴 @font-face (woff2 를 data URI 로 내장 → file:// 로 열어도 글꼴 유지)
+├── thumbs/             # 화면 표시용 썸네일 296개 (약 18.7MB, WebP — 긴 변 cut 1000px·q75 / stage 800px·q72)
+│   └── 20260409_goyang_cut1.webp / _cut2.webp / _stage1.webp / _stage2.webp …
+├── assets/fonts.css    # 글꼴 @font-face 선언만 담은 가벼운 CSS (약 0.4KB, assets/fonts/*.woff2 참조)
 ├── assets/fonts/       # BookSerif.woff2 (Noto Serif KR 부분집합) · BookSans.woff2 (Pretendard 부분집합)
 └── .nojekyll           # GitHub Pages 용
 ```
@@ -63,7 +65,14 @@ arirang-ebook/
 - **사진 저장 버튼**
   - 각 컷 아래 `⤓ 저장`, 무대 썸네일 우상단 `⤓`, 라이트박스 상단 `⤓ 사진 저장`
   - 파일명은 `YYYYMMDD_도시_역할.jpg` (예: `20260409_고양_cut1.jpg`)
-  - 같은 출처(`photos/`)의 파일을 `<a download>` 로 바로 내려받습니다 (모바일·데스크톱 동일).
+  - 같은 출처(`photos/`)의 **원본 고화질 파일**을 `<a download>` 로 바로 내려받습니다 (모바일·데스크톱 동일).
+
+### 로딩 최적화 (썸네일 · 글꼴)
+- **화면 표시용 썸네일**: 표지·펼침면·무대 썸네일은 `thumbs/*.webp` 를 씁니다(원본 169MB → 썸네일 18.7MB, 장당 평균 62KB). `photos/*.jpg` 원본은 한 장도 건드리지 않고 **사진 저장 버튼 전용**으로 그대로 보존합니다.
+- **라이트박스**: 열 때 썸네일을 먼저 즉시 보여 주고, 원본 `photos/*.jpg` 은 백그라운드로 받아 다 받으면 교체합니다. `⤓ 사진 저장` 링크(`#lbDownload`)는 항상 원본 `photos/...` 를 가리킵니다.
+- **썸네일 대체**: 썸네일이 아직 없는 사진(예: 새 공연 직후)은 `data-full` 원본으로 자동 대체되어 표시됩니다.
+- **글꼴**: `assets/fonts.css` 는 @font-face 선언만 담은 0.4KB 파일이고(이전 228KB data URI 내장 → 렌더링 블로킹 제거), `index.html` 에서 `assets/fonts/*.woff2` 2개를 `preload` 한 뒤 `media="print" onload` 로 비동기 적용하며 `font-display: swap` 을 씁니다.
+- **이미지 순서**: 표지 사진은 `loading="eager" fetchpriority="high"`, 공연 페이지 사진은 현재 페이지와 앞뒤 한 장만 필요할 때 `src` 를 붙이는 방식(`data-src` → hydrate)입니다.
 
 ### 화면
 - 데스크톱(가로): 펼친 책처럼 좌우 2컷이 나란히, 페이지 넘김은 3D 책장 넘김 애니메이션
@@ -79,6 +88,7 @@ arirang-ebook/
 `data.js` 의 `shows` 배열 **맨 뒤**에 아래처럼 한 덩어리를 추가하고 사진을 `photos/` 에 넣습니다.  
 표지 통계, 목차, 페이지 번호, 전체 페이지 수(77 → 78…), 진행률은 모두 `shows` 배열 길이에서 자동 계산되므로 **HTML/JS는 손대지 않아도 됩니다.**  
 (정렬은 `app.js` 가 `date` 오름차순으로 한 번 더 보정합니다.)
+사진을 넣은 뒤 `python3 work/bts-arirang-ebook/build_thumbs.py` 를 실행하면 표시용 썸네일이 함께 생깁니다(썸네일이 없어도 원본으로 표시됩니다).
 
 ```js
 {
@@ -109,7 +119,8 @@ python3 work/bts-arirang-ebook/add_show.py https://x.com/bts_bighit/status/<게�
 
 ```bash
 python3 work/bts-arirang-ebook/build_fonts.py     # 사용 글자 woff2 부분집합 재생성
-python3 work/bts-arirang-ebook/validate_data.py   # 데이터·사진 파일 검증
+python3 work/bts-arirang-ebook/build_thumbs.py    # 표시용 썸네일(thumbs/*.webp) 생성 (add_show.py 가 자동 호출)
+python3 work/bts-arirang-ebook/validate_data.py   # 데이터·사진·썸네일 파일 검증
 python3 work/bts-arirang-ebook/test_ebook.py      # Playwright 점검(데스크톱·모바일)
 ```
 
@@ -118,7 +129,7 @@ python3 work/bts-arirang-ebook/test_ebook.py      # Playwright 점검(데스크�
 ## GitHub Pages 로 올리기 (선택)
 
 이 폴더 내용을 그대로 저장소 루트(또는 `docs/` 폴더)에 올리고 **Settings → Pages → Deploy from a branch** 로 지정하면 끝입니다.  
-(빌드 과정 없음, `.nojekyll` 포함. 폴더 크기 약 169MB — 첫 배포 시 업로드 시간이 조금 걸립니다.)
+(빌드 과정 없음, `.nojekyll` 포함. 폴더 크기 약 188MB = 원본 사진 169MB + 썸네일 19MB — 첫 배포 시 업로드 시간이 조금 걸립니다.)
 
 ---
 
@@ -131,11 +142,14 @@ python3 work/bts-arirang-ebook/test_ebook.py      # Playwright 점검(데스크�
 | `collect.py` | 검색 결과를 모아 `posts_found.json` 생성 (72건) |
 | `fetch_meta.py` | 게시물별 fxtwitter 메타·사진 URL → `fxtwitter/*.json` |
 | `download_orig.py` | 원본 해상도 사진 다운로드 → `orig/` (약 527MB) |
-| `build_site_data.py` | `arirang-ebook/photos/` 생성 + `data.js`/`posts.json` 작성 |
-| `build_fonts.py` | 사용 글자만 추려 woff2 폰트 부분집합 생성 |
+| `build_site_data.py` | `arirang-ebook/photos/` 생성 + `data.js`/`posts.json` 작성 (+ 썸네일) |
+| `build_fonts.py` | 사용 글자만 추려 woff2 폰트 부분집합 생성 + 가벼운 `fonts.css` 작성 |
+| `build_thumbs.py` | 표시용 썸네일 `thumbs/*.webp` 생성 (원본 `photos/` 는 보존) |
 | `export_posts.py` | 원문·좋아요·원본 URL·로컬 파일 매핑을 담은 `posts.json` 아카이브 |
 | `add_show.py` | 새 공연 게시물을 뒤에 이어 붙이는 도우미 |
-| `validate_data.py` | 일정 대비 누락·중복, 사진 파일 무결성 검증 |
+| `validate_data.py` | 일정 대비 누락·중복, 사진 파일 무결성 검증 (+ 썸네일 존재 확인) |
+| `measure_load.py` | 라이브/로컬 첫 화면 로딩 시간 측정 (전/후 비교용) |
+| `verify_thumb_logic.py` | 썸네일 fallback·라이트박스 썸네일→원본 교체·원본 다운로드 링크 확인 |
 | `test_ebook.py` | Playwright 검증 (표지·목차·펼침면·라이트박스·다운로드·스와이프·모바일) |
 | `verify_all_leaves.py` | 전체 공연 페이지 전수 순회 (이미지 로드·텍스트·잘림 확인. `--mobile` 지원) |
 | `shots/` | 검증 스크린샷 모음 |

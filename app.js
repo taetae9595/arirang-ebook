@@ -59,6 +59,12 @@
   function ymd(d) { return d.replace(/-/g, ''); }
   function downloadName(show, role) { return ymd(show.date) + '_' + (show.city_kr || show.city_en) + '_' + role + '.jpg'; }
   function altText(show, role) { return fmtDot(show.date) + ' ' + show.city_kr + ' 공연 · BTS WORLD TOUR ARIRANG 오늘의 방탄 ' + ROLE_META[role].kr; }
+  // 화면 표시용 썸네일 경로: photos/20260409_goyang_cut1.jpg -> thumbs/20260409_goyang_cut1.webp
+  // (원본 photos/*.jpg 는 사진 저장 버튼에서 그대로 사용하고, 썸네일이 없으면 data-full 원본으로 대체한다)
+  function thumbSrc(src) {
+    if (!src) return '';
+    return String(src).replace(/^photos\//, 'thumbs/').replace(/\.jpe?g$/i, '.webp');
+  }
 
   // ---------- 장(leaf) HTML ----------
   function leafShell(type, inner, pageNo) {
@@ -94,8 +100,8 @@
           '</div>' +
         '</div>' +
         '<div class="cover-right" aria-hidden="true">' +
-          (a ? '<figure class="polaroid polaroid--a"><img data-src="' + esc(a) + '" alt="" draggable="false"><figcaption>' + fmtDot(last.date) + ' · ' + esc(last.city_en) + '</figcaption></figure>' : '') +
-          (b ? '<figure class="polaroid polaroid--b"><img data-src="' + esc(b) + '" alt="" draggable="false"><figcaption>' + fmtDot(first.date) + ' · ' + esc(first.city_en) + '</figcaption></figure>' : '') +
+          (a ? '<figure class="polaroid polaroid--a"><img src="' + esc(thumbSrc(a)) + '" data-full="' + esc(a) + '" loading="eager" fetchpriority="high" decoding="async" alt="" draggable="false"><figcaption>' + fmtDot(last.date) + ' · ' + esc(last.city_en) + '</figcaption></figure>' : '') +
+          (b ? '<figure class="polaroid polaroid--b"><img src="' + esc(thumbSrc(b)) + '" data-full="' + esc(b) + '" loading="eager" fetchpriority="high" decoding="async" alt="" draggable="false"><figcaption>' + fmtDot(first.date) + ' · ' + esc(first.city_en) + '</figcaption></figure>' : '') +
           '<span class="cover-spark">✦</span>' +
         '</div>' +
       '</section>';
@@ -145,7 +151,7 @@
         '<figure class="cut" data-role="' + role + '">' +
           '<div class="cut__frame">' +
             '<button class="cut__open" type="button" data-open="' + role + '" aria-label="' + esc(altText(show, role)) + ' — 크게 보기">' +
-              '<img data-src="' + src + '" alt="' + esc(altText(show, role)) + '" draggable="false">' +
+              '<img data-src="' + esc(thumbSrc(p[role])) + '" data-full="' + src + '" decoding="async" alt="' + esc(altText(show, role)) + '" draggable="false">' +
             '</button>' +
           '</div>' +
           '<figcaption class="cut__bar">' +
@@ -162,7 +168,7 @@
       return '' +
         '<figure class="stage-thumb">' +
           '<button class="stage-thumb__open" type="button" data-open="' + role + '" aria-label="' + esc(altText(show, role)) + ' — 크게 보기">' +
-            '<img data-src="' + src + '" alt="' + esc(altText(show, role)) + '" draggable="false">' +
+            '<img data-src="' + esc(thumbSrc(p[role])) + '" data-full="' + src + '" decoding="async" alt="' + esc(altText(show, role)) + '" draggable="false">' +
           '</button>' +
           '<a class="stage-dl" href="' + src + '" download="' + dl + '" aria-label="' + m.kr + ' 사진 저장" title="' + m.kr + ' 저장">⤓</a>' +
         '</figure>';
@@ -282,7 +288,7 @@
         el.dataset.state = 'upcoming';
       }
     });
-    hydrate(cur); hydrate(cur + 1); hydrate(cur - 1);
+    hydrate(cur); hydrate(cur + 1);
     updateChrome();
   }
 
@@ -388,6 +394,7 @@
   var lbNext = $('lbNext');
   var lbClose = $('lbClose');
   var lbState = null;
+  var lbLoadToken = 0;
 
   function openLightbox(showIdx, role) {
     var show = shows[showIdx];
@@ -410,13 +417,24 @@
     var role = lbState.list[lbState.pos];
     var m = ROLE_META[role] || { label: role, kr: role };
     var src = show.photos[role];
-    lbImg.src = src;
+    // 라이트박스에는 썸네일을 먼저 보여 주고, 원본 고화질은 백그라운드로 받아 다 받으면 교체한다.
+    lbImg.src = thumbSrc(src);
     lbImg.alt = altText(show, role);
     lbKicker.textContent = 'SHOW ' + pad2(lbState.showIdx + 1) + ' · ' + m.label + ' (' + m.kr + ')';
     lbTitle.textContent = fmtDot(show.date) + ' · ' + show.city_kr + ' ' + show.city_en;
     lbDownload.href = src;
     lbDownload.setAttribute('download', downloadName(show, role));
     lbCount.textContent = (lbState.pos + 1) + ' / ' + lbState.list.length;
+    var token = ++lbLoadToken;
+    var full = new Image();
+    full.onload = function () {
+      if (token !== lbLoadToken || !lbState) return;
+      var curShow = shows[lbState.showIdx];
+      var curRole = lbState.list[lbState.pos];
+      if (!curShow || !curRole || curShow.photos[curRole] !== src) return;
+      lbImg.src = src;
+    };
+    full.src = src;
     if (!reducedMotion() && lbImg.animate) {
       lbImg.animate([{ opacity: 0.25, transform: 'scale(.985)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 240, easing: 'ease-out' });
     }
@@ -609,6 +627,15 @@
       if (lockError.textContent) lockError.textContent = '';
       if (digits.length === 4) tryUnlock(digits);
     });
+
+    bookEl.addEventListener('error', function (e) {
+      // 썸네일이 아직 없는 사진(예: add_show 직후)은 원본으로 대체해서 표시한다.
+      var img = e.target;
+      if (img && img.tagName === 'IMG' && img.getAttribute('data-full') && !img.dataset.fallback) {
+        img.dataset.fallback = '1';
+        img.src = img.getAttribute('data-full');
+      }
+    }, true);
 
     bookEl.addEventListener('click', function (e) {
       var openBtn = e.target.closest('[data-open]');
