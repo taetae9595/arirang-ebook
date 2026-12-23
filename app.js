@@ -36,7 +36,15 @@
   var totalCuts = shows.reduce(function (n, s) {
     return n + ['cut1', 'cut2'].filter(function (r) { return s.photos && s.photos[r]; }).length;
   }, 0);
-  var totalPhotos = shows.reduce(function (n, s) { return n + Object.keys(s.photos || {}).length; }, 0);
+  // 전체 사진을 책 순서 그대로(공연 날짜순 → 공연 안 PHOTO_ORDER) 이어 붙인 목록.
+  // 라이트박스가 한 공연 안에서 멈추지 않고 다음/이전 날짜 사진까지 연속으로 넘어갈 수 있게 한다.
+  var ALL_PHOTOS = [];
+  shows.forEach(function (s, si) {
+    PHOTO_ORDER.forEach(function (role) {
+      if (s.photos && s.photos[role]) ALL_PHOTOS.push({ showIdx: si, role: role, src: s.photos[role] });
+    });
+  });
+  var totalPhotos = ALL_PHOTOS.length;
 
   // 책의 장(leaf): 0 표지 · 1 목차 · 2..N+1 공연 · N+2 마무리
   var COVER = 0, TOC = 1, SHOW0 = 2, END = N + 2;
@@ -393,17 +401,26 @@
   var lbPrev = $('lbPrev');
   var lbNext = $('lbNext');
   var lbClose = $('lbClose');
-  var lbState = null;
+  var lbView = lightbox.querySelector('.lightbox__view');
+  var lbState = null; // { idx: ALL_PHOTOS 안에서의 현재 위치 (전체 공연 연속)}
   var lbLoadToken = 0;
 
+  function findPhotoIndex(showIdx, role) {
+    for (var i = 0; i < ALL_PHOTOS.length; i++) {
+      if (ALL_PHOTOS[i].showIdx === showIdx && ALL_PHOTOS[i].role === role) return i;
+    }
+    // 역할이 없으면 같은 공연의 첫 사진으로
+    for (var j = 0; j < ALL_PHOTOS.length; j++) {
+      if (ALL_PHOTOS[j].showIdx === showIdx) return j;
+    }
+    return -1;
+  }
+
   function openLightbox(showIdx, role) {
-    var show = shows[showIdx];
-    if (!show || !show.photos) return;
-    var list = PHOTO_ORDER.filter(function (r) { return show.photos[r]; });
-    if (!list.length) return;
-    var pos = list.indexOf(role);
-    if (pos < 0) pos = 0;
-    lbState = { showIdx: showIdx, list: list, pos: pos };
+    if (!shows[showIdx] || !shows[showIdx].photos) return;
+    var idx = findPhotoIndex(showIdx, role);
+    if (idx < 0) return;
+    lbState = { idx: idx };
     renderLightbox();
     lightbox.hidden = false;
     requestAnimationFrame(function () { lightbox.classList.add('is-open'); });
@@ -411,27 +428,58 @@
     try { lbClose.focus({ preventScroll: true }); } catch (e) {}
   }
 
+  // 라이트박스에서 보고 있는 공연 날짜로 뒤쪽 책장(펼침면·해시·지연 로딩 hydrate)도 맞춘다.
+  function syncBookToShow(showIdx) {
+    var leafIdx = showIdx + SHOW0;
+    if (leafIdx < SHOW0 || leafIdx > N + 1) return;
+    if (cur === leafIdx) return;
+    cur = leafIdx;
+    applyState();
+  }
+
+  // 다음/이전 사진의 썸네일을 미리 받아 두어 날짜를 넘길 때 매끄럽게 뜨게 한다.
+  function preloadNeighborThumbs(idx) {
+    [idx - 1, idx + 1].forEach(function (n) {
+      if (n < 0 || n >= ALL_PHOTOS.length) return;
+      var im = new Image();
+      im.src = thumbSrc(ALL_PHOTOS[n].src);
+    });
+  }
+
   function renderLightbox() {
     if (!lbState) return;
-    var show = shows[lbState.showIdx];
-    var role = lbState.list[lbState.pos];
+    var photo = ALL_PHOTOS[lbState.idx];
+    if (!photo) return;
+    var show = shows[photo.showIdx];
+    var role = photo.role;
     var m = ROLE_META[role] || { label: role, kr: role };
-    var src = show.photos[role];
+    var src = photo.src;
+    var showRoles = PHOTO_ORDER.filter(function (r) { return show.photos && show.photos[r]; });
+    var posInShow = showRoles.indexOf(role);
+    if (posInShow < 0) posInShow = 0;
+    var total = ALL_PHOTOS.length;
+
     // 라이트박스에는 썸네일을 먼저 보여 주고, 원본 고화질은 백그라운드로 받아 다 받으면 교체한다.
     lbImg.src = thumbSrc(src);
     lbImg.alt = altText(show, role);
-    lbKicker.textContent = 'SHOW ' + pad2(lbState.showIdx + 1) + ' · ' + m.label + ' (' + m.kr + ')';
-    lbTitle.textContent = fmtDot(show.date) + ' · ' + show.city_kr + ' ' + show.city_en;
+    lbKicker.textContent = fmtDot(show.date) + ' · ' + show.city_en + ' · ' + m.label;
+    lbTitle.textContent = show.city_kr + ' · ' + m.kr + ' · SHOW ' + pad2(photo.showIdx + 1) + ' / ' + pad2(N);
     lbDownload.href = src;
-    lbDownload.setAttribute('download', downloadName(show, role));
-    lbCount.textContent = (lbState.pos + 1) + ' / ' + lbState.list.length;
+    var dlName = downloadName(show, role);
+    lbDownload.setAttribute('download', dlName);
+    lbDownload.title = dlName;
+    lbCount.textContent = (lbState.idx + 1) + ' / ' + total + ' · 이 공연 ' + (posInShow + 1) + ' / ' + showRoles.length;
+    lbPrev.disabled = lbState.idx === 0;
+    lbNext.disabled = lbState.idx === total - 1;
+    syncBookToShow(photo.showIdx);
+    preloadNeighborThumbs(lbState.idx);
+
     var token = ++lbLoadToken;
     var full = new Image();
     full.onload = function () {
       if (token !== lbLoadToken || !lbState) return;
-      var curShow = shows[lbState.showIdx];
-      var curRole = lbState.list[lbState.pos];
-      if (!curShow || !curRole || curShow.photos[curRole] !== src) return;
+      var curPhoto = ALL_PHOTOS[lbState.idx];
+      if (!curPhoto || curPhoto.src !== src) return;
       lbImg.src = src;
     };
     full.src = src;
@@ -442,13 +490,16 @@
 
   function stepLightbox(delta) {
     if (!lbState) return;
-    var len = lbState.list.length;
-    lbState.pos = (lbState.pos + delta + len) % len;
+    var nextIdx = lbState.idx + delta;
+    if (nextIdx < 0 || nextIdx >= ALL_PHOTOS.length) return;
+    lbState.idx = nextIdx;
     renderLightbox();
   }
 
   function closeLightbox() {
     if (!lbState) return;
+    var photo = ALL_PHOTOS[lbState.idx];
+    if (photo) syncBookToShow(photo.showIdx);
     lightbox.classList.remove('is-open');
     document.body.classList.remove('lb-open');
     lbState = null;
@@ -666,6 +717,25 @@
     });
     lbPrev.addEventListener('click', function (e) { e.stopPropagation(); stepLightbox(-1); });
     lbNext.addEventListener('click', function (e) { e.stopPropagation(); stepLightbox(1); });
+
+    // 라이트박스 스와이프 (터치·마우스 드래그) — 날짜 경계를 넘어서도 이전/다음 사진으로
+    var lpx = 0, lpy = 0, lpid = null;
+    if (lbView) {
+      lbView.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (e.target.closest && e.target.closest('button, a')) return;
+        lpx = e.clientX; lpy = e.clientY; lpid = e.pointerId;
+      });
+      lbView.addEventListener('pointerup', function (e) {
+        if (lpid === null || e.pointerId !== lpid) return;
+        lpid = null;
+        var dx = e.clientX - lpx, dy = e.clientY - lpy;
+        if (Math.abs(dx) > 46 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+          if (dx < 0) stepLightbox(1); else stepLightbox(-1);
+        }
+      });
+      lbView.addEventListener('pointercancel', function () { lpid = null; });
+    }
 
     // 키보드
     document.addEventListener('keydown', function (e) {
