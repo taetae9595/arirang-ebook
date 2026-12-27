@@ -22,7 +22,7 @@ window.ARIRANG_BOOK = {
   "tour": "BTS WORLD TOUR 'ARIRANG'",
   "title": "오늘의 방탄 포토북",
   "source": "@bts_bighit [#오늘의방탄]",
-  "collected_at": "2026-12-27",
+  "collected_at": "2026-12-28",
   "shows": [
     {
       "date": "2026-04-09",
@@ -997,6 +997,19 @@ window.ARIRANG_BOOK = {
         "cut2": "photos/20261226_jakarta_cut2.jpg",
         "stage1": "photos/20261226_jakarta_stage1.jpg",
         "stage2": "photos/20261226_jakarta_stage2.jpg"
+      }
+    },
+    {
+      "date": "2026-12-27",
+      "city_en": "JAKARTA",
+      "city_kr": "자카르타",
+      "country_kr": "인도네시아",
+      "post_url": "https://x.com/bts_bighit/status/2137217238323392594",
+      "photos": {
+        "cut1": "photos/20261227_jakarta_cut1.jpg",
+        "cut2": "photos/20261227_jakarta_cut2.jpg",
+        "stage1": "photos/20261227_jakarta_stage1.jpg",
+        "stage2": "photos/20261227_jakarta_stage2.jpg"
       }
     }
   ]
